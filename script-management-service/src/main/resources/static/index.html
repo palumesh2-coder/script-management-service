@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>PostgreSQL AI Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/sql.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --bg-card: #1c2128;
+            --border-color: #30363d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --accent-blue: #388bfd;
+            --accent-blue-hover: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-purple: #bc8cff;
+            --accent-orange: #ffa657;
+            --user-bubble: #1f4068;
+            --ai-bubble: #1c2128;
+            --scrollbar-track: #161b22;
+            --scrollbar-thumb: #30363d;
+            --shadow-lg: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            width: 280px;
+            min-width: 280px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 16px;
+            gap: 20px;
+        }
+
+        .sidebar-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 4px;
+        }
+
+        .sidebar-logo .logo-icon {
+            width: 38px;
+            height: 38px;
+            background: linear-gradient(135deg, #388bfd, #bc8cff);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .sidebar-logo .logo-text h1 {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.2;
+        }
+
+        .sidebar-logo .logo-text span {
+            font-size: 13px;
+            color: var(--accent-blue);
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        .sidebar-divider {
+            height: 1px;
+            background: var(--border-color);
+        }
+
+        .sidebar-section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 0 4px;
+        }
+
+        .example-queries {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .example-chip {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 13px;
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            line-height: 1.5;
+        }
+
+        .example-chip:hover {
+            background: var(--bg-card);
+            border-color: var(--accent-blue);
+            color: var(--text-primary);
+            transform: translateX(2px);
+        }
+
+        .example-chip .chip-icon {
+            margin-right: 6px;
+            font-size: 14px;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding: 13px;
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        .sidebar-footer p {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+
+        .sidebar-footer .badge {
+            display: inline-block;
+            background: rgba(63,185,80,0.15);
+            color: var(--accent-green);
+            border: 1px solid rgba(63,185,80,0.3);
+            border-radius: 20px;
+            padding: 3px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 7px;
+        }
+
+        /* ── Main Chat Area ── */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        /* Header */
+        .chat-header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .chat-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .chat-header h2 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .chat-header p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-icon {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-icon:hover {
+            background: var(--bg-card);
+            border-color: var(--accent-blue);
+            color: var(--text-primary);
+        }
+
+        /* Messages */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            scroll-behavior: smooth;
+        }
+
+        .chat-messages::-webkit-scrollbar { width: 6px; }
+        .chat-messages::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+        .chat-messages::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+
+        /* Welcome Screen */
+        .welcome-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .welcome-icon {
+            width: 72px;
+            height: 72px;
+            background: linear-gradient(135deg, rgba(56,139,253,0.2), rgba(188,140,255,0.2));
+            border: 1px solid rgba(56,139,253,0.3);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+        }
+
+        .welcome-screen h3 {
+            font-size: 26px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #388bfd, #bc8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .welcome-screen p {
+            font-size: 15px;
+            color: var(--text-secondary);
+            max-width: 440px;
+            line-height: 1.7;
+        }
+
+        .welcome-cards {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 10px;
+            max-width: 520px;
+            width: 100%;
+        }
+
+        .welcome-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 16px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .welcome-card:hover {
+            border-color: var(--accent-blue);
+            background: var(--bg-card);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .welcome-card .wc-icon { font-size: 22px; margin-bottom: 8px; }
+        .welcome-card .wc-title { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 5px; }
+        .welcome-card .wc-desc { font-size: 12.5px; color: var(--text-muted); line-height: 1.55; }
+
+        /* Message Bubbles */
+        .message-row {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            animation: fadeSlideIn 0.3s ease;
+        }
+
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-row.user { flex-direction: row-reverse; }
+
+        .avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .avatar.user-avatar {
+            background: linear-gradient(135deg, #388bfd, #1a6fc4);
+        }
+
+        .avatar.ai-avatar {
+            background: linear-gradient(135deg, #bc8cff, #7c4dff);
+        }
+
+        .message-content {
+            max-width: 75%;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .message-row.user .message-content { align-items: flex-end; }
+
+        .message-meta {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding: 0 4px;
+        }
+
+        .bubble {
+            padding: 14px 18px;
+            border-radius: 14px;
+            font-size: 15px;
+            line-height: 1.7;
+            word-break: break-word;
+            position: relative;
+        }
+
+        .message-row.user .bubble {
+            background: linear-gradient(135deg, #1f4068, #1a3a5c);
+            border: 1px solid rgba(56,139,253,0.3);
+            border-top-right-radius: 4px;
+            color: #cce4ff;
+        }
+
+        .message-row.ai .bubble {
+            background: var(--ai-bubble);
+            border: 1px solid var(--border-color);
+            border-top-left-radius: 4px;
+            color: var(--text-primary);
+        }
+
+        /* SQL code block inside bubble */
+        .bubble pre {
+            margin: 10px 0 4px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            position: relative;
+        }
+
+        .bubble pre code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* SQL action bar (Copy + Save to DB) */
+        .sql-action-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .run-db-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, rgba(63,185,80,0.18), rgba(63,185,80,0.08));
+            border: 1px solid rgba(63,185,80,0.45);
+            color: #3fb950;
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+            text-decoration: none;
+        }
+
+        .run-db-btn:hover {
+            background: linear-gradient(135deg, rgba(63,185,80,0.3), rgba(63,185,80,0.15));
+            border-color: #3fb950;
+            color: #5cdb6f;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 12px rgba(63,185,80,0.25);
+        }
+
+        .run-db-btn:active { transform: translateY(0); }
+
+        .run-db-btn.running {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .run-db-btn.success {
+            background: linear-gradient(135deg, rgba(63,185,80,0.3), rgba(63,185,80,0.15));
+            border-color: #3fb950;
+            color: #5cdb6f;
+        }
+
+        .run-db-btn.error-state {
+            background: rgba(248,81,73,0.12);
+            border-color: rgba(248,81,73,0.4);
+            color: #ff7b72;
+        }
+
+        .download-script-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, rgba(188,140,255,0.18), rgba(188,140,255,0.08));
+            border: 1px solid rgba(188,140,255,0.45);
+            color: #bc8cff;
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+            text-decoration: none;
+        }
+
+        .download-script-btn:hover {
+            background: linear-gradient(135deg, rgba(188,140,255,0.3), rgba(188,140,255,0.15));
+            border-color: #bc8cff;
+            color: #d4b3ff;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 12px rgba(188,140,255,0.25);
+        }
+
+        .download-script-btn.downloading {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .download-script-btn.success {
+            background: linear-gradient(135deg, rgba(63,185,80,0.3), rgba(63,185,80,0.15));
+            border-color: #3fb950;
+            color: #5cdb6f;
+        }
+
+        .sql-inline-copy-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.12);
+            color: var(--text-secondary);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .sql-inline-copy-btn:hover {
+            background: rgba(56,139,253,0.15);
+            border-color: var(--accent-blue);
+            color: var(--accent-blue-hover);
+        }
+
+        .sql-inline-copy-btn.copied {
+            background: rgba(63,185,80,0.15);
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+        }
+
+        /* Modal for collecting script details */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.75);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 28px;
+            width: 90%;
+            max-width: 550px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 16px 64px rgba(0,0,0,0.6);
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 28px;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .modal-close:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .form-label .required {
+            color: #ff7b72;
+            margin-left: 3px;
+        }
+
+        .form-input {
+            width: 100%;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-size: 14px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            transition: all 0.2s;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(56,139,253,0.15);
+            background: var(--bg-card);
+        }
+
+        .form-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .form-select {
+            width: 100%;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-size: 14px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .form-select:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(56,139,253,0.15);
+            background: var(--bg-card);
+        }
+
+        .form-textarea {
+            width: 100%;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-size: 13px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            resize: vertical;
+            min-height: 120px;
+            transition: all 0.2s;
+        }
+
+        .form-textarea:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(56,139,253,0.15);
+            background: var(--bg-card);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 24px;
+            justify-content: flex-end;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #388bfd, #1a6fc4);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            padding: 11px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: linear-gradient(135deg, #58a6ff, #388bfd);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 16px rgba(56,139,253,0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 11px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-card);
+            border-color: var(--accent-blue);
+        }
+
+        .script-preview-box {
+            background: #1a1e29;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .script-preview-box pre {
+            margin: 0;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-primary);
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        /* MPC result toast */
+        .mpc-toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            min-width: 320px;
+            max-width: 480px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 16px 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            z-index: 9999;
+            animation: slideInToast 0.3s ease;
+            display: none;
+        }
+
+        .mpc-toast.show { display: block; }
+
+        @keyframes slideInToast {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .mpc-toast.success { border-color: rgba(63,185,80,0.5); }
+        .mpc-toast.error   { border-color: rgba(248,81,73,0.5); }
+
+        .toast-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .toast-title {
+            font-size: 14px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .mpc-toast.success .toast-title { color: var(--accent-green); }
+        .mpc-toast.error   .toast-title { color: #ff7b72; }
+
+        .toast-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0 4px;
+            line-height: 1;
+        }
+
+        .toast-close:hover { color: var(--text-primary); }
+
+        .toast-body {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+            word-break: break-word;
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            animation: fadeSlideIn 0.3s ease;
+        }
+
+        .typing-dots {
+            background: var(--ai-bubble);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            border-top-left-radius: 4px;
+            padding: 14px 18px;
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .typing-dots span {
+            width: 7px;
+            height: 7px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            animation: bounce 1.3s ease infinite;
+        }
+
+        .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+            40% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        /* Input Area */
+        .chat-input-area {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            padding: 18px 28px 22px;
+            flex-shrink: 0;
+        }
+
+        .input-wrapper {
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            background: #1e242c;
+            border: 2px solid #4a5568;
+            border-radius: 16px;
+            padding: 14px 18px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 4px rgba(56,139,253,0.18);
+            background: #1a2030;
+        }
+
+        #prompt {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-family: 'Inter', sans-serif;
+            font-size: 16px;
+            font-weight: 400;
+            color: #f0f6fc;
+            resize: none;
+            max-height: 160px;
+            min-height: 28px;
+            line-height: 1.7;
+            padding: 2px 0;
+            letter-spacing: 0.01em;
+        }
+
+        #prompt::placeholder {
+            color: #6a7d95;
+            font-size: 15px;
+            font-weight: 400;
+        }
+
+        #prompt::-webkit-scrollbar { width: 4px; }
+        #prompt::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
+
+        .send-btn {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, #388bfd, #1a6fc4);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(56,139,253,0.3);
+        }
+
+        .send-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #58a6ff, #388bfd);
+            transform: scale(1.07);
+            box-shadow: 0 4px 16px rgba(56,139,253,0.45);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .input-hint {
+            font-size: 12px;
+            font-weight: 500;
+            color: #5a6a7e;
+            margin-top: 9px;
+            padding: 0 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .input-hint kbd {
+            background: #21262d;
+            border: 1px solid #4a5568;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: #8ba0b8;
+        }
+
+        /* Error bubble */
+        .error-bubble {
+            background: rgba(248,81,73,0.1);
+            border: 1px solid rgba(248,81,73,0.3);
+            color: #ff7b72;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .chat-messages { padding: 16px; }
+            .welcome-cards { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-icon">🐘</div>
+        <div class="logo-text">
+            <h1>PG AI Assistant</h1>
+            <span>PostgreSQL Copilot</span>
+        </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
+    <span class="sidebar-section-title">Example Queries</span>
+
+    <div class="example-queries">
+        <div class="example-chip" onclick="useExample(this.innerText.trim().substring(2))">
+            <span class="chip-icon">🔍</span>Find all tables in a schema
+        </div>
+        <div class="example-chip" onclick="useExample(this.innerText.trim().substring(2))">
+            <span class="chip-icon">📊</span>Create a users table with UUID
+        </div>
+        <div class="example-chip" onclick="useExample(this.innerText.trim().substring(2))">
+            <span class="chip-icon">⚡</span>Add an index to improve query speed
+        </div>
+        <div class="example-chip" onclick="useExample('Download script for featureId FEAT-001 and scriptType DDL')">
+            <span class="chip-icon">⬇️</span>Download script for a feature
+        </div>
+        <div class="example-chip" onclick="useExample('Download script for schemaName emp_schema and scriptType DDL')">
+            <span class="chip-icon">⬇️</span>Download script for schema Name
+        </div>
+        <div class="example-chip" onclick="useExample('Download script for storyId Story-01 and scriptType DDL')">
+            <span class="chip-icon">⬇️</span>Download script for storyId
+        </div>
+    </div>
+
+    <div class="sidebar-footer">
+        <div class="badge">● Online</div>
+        <p>Powered by AI · Specialized in PostgreSQL queries, DDL, performance tuning & script management.</p>
+    </div>
+</aside>
+
+<!-- ── Main ── -->
+<main class="main">
+
+    <!-- Header -->
+    <header class="chat-header">
+        <div class="chat-header-left">
+            <div class="status-dot"></div>
+            <div>
+                <h2>PostgreSQL AI Assistant</h2>
+                <p>Ask anything about PostgreSQL — queries, schemas, performance &amp; script management</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button class="btn-icon" onclick="clearChat()">🗑️ Clear Chat</button>
+        </div>
+    </header>
+
+    <!-- Messages -->
+    <div class="chat-messages" id="chatMessages">
+        <!-- Welcome Screen -->
+        <div class="welcome-screen" id="welcomeScreen">
+            <div class="welcome-icon">🐘</div>
+            <h3>How can I help you today?</h3>
+            <p>I'm your PostgreSQL expert. Ask me about SQL queries, schema design, performance tuning, and script management.</p>
+            <div class="welcome-cards">
+                <div class="welcome-card" onclick="useExample('Write a SELECT query with multiple JOINs')">
+                    <div class="wc-icon">📝</div>
+                    <div class="wc-title">Write SQL Queries</div>
+                    <div class="wc-desc">Generate SELECT, INSERT, UPDATE & DELETE statements</div>
+                </div>
+                <div class="welcome-card" onclick="useExample('Design a normalized schema for an e-commerce database')">
+                    <div class="wc-icon">🗂️</div>
+                    <div class="wc-title">Schema Design</div>
+                    <div class="wc-desc">CREATE TABLE, constraints, relationships & migrations</div>
+                </div>
+                <div class="welcome-card" onclick="useExample('How to optimize a slow PostgreSQL query using indexes?')">
+                    <div class="wc-icon">⚡</div>
+                    <div class="wc-title">Performance Tuning</div>
+                    <div class="wc-desc">EXPLAIN ANALYZE, indexes, VACUUM & query optimization</div>
+                </div>
+                <div class="welcome-card" onclick="useExample('Download script for featureId FEAT-001')">
+                    <div class="wc-icon">⬇️</div>
+                    <div class="wc-title">Script Management</div>
+                    <div class="wc-desc">Save & download database scripts via MCP server</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input -->
+    <div class="chat-input-area">
+        <div class="input-wrapper">
+            <textarea id="prompt" rows="1" placeholder="Ask a PostgreSQL question or request to download a script..."
+                      onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Send (Enter)">
+                ➤
+            </button>
+        </div>
+        <div class="input-hint">
+            <span><kbd>Enter</kbd> to send &nbsp;·&nbsp; <kbd>Shift+Enter</kbd> for new line</span>
+            <span>PostgreSQL queries & script management</span>
+        </div>
+    </div>
+
+</main>
+
+<!-- Save Script Modal -->
+<div class="modal-overlay" id="saveModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div class="modal-title">💾 Save Script to Database</div>
+            <button class="modal-close" onclick="closeSaveModal()">×</button>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">SQL Script Preview</label>
+            <div class="script-preview-box">
+                <pre id="scriptPreview"></pre>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Schema Name <span class="required">*</span></label>
+            <input type="text" class="form-input" id="schemaName" placeholder="e.g., public" value="public" required>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Feature ID <span class="required">*</span></label>
+            <input type="text" class="form-input" id="featureId" placeholder="e.g., FEAT-001" required>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Story ID <span class="required">*</span></label>
+            <input type="text" class="form-input" id="storyId" placeholder="e.g., STORY-001" required>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Script Type</label>
+            <select class="form-select" id="scriptType">
+                <option value="DDL">DDL (Data Definition Language)</option>
+                <option value="DML">DML (Data Manipulation Language)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">User ID</label>
+            <input type="text" class="form-input" id="userId" placeholder="e.g., john.doe" value="ai-assistant">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">DDL Action</label>
+            <select class="form-select" id="ddlAction">
+                <option value="CREATE">CREATE</option>
+                <option value="ALTER">ALTER</option>
+                <option value="DROP">DROP</option>
+                <option value="OTHER">OTHER</option>
+            </select>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeSaveModal()">Cancel</button>
+            <button class="btn-primary" id="saveScriptBtn" onclick="saveScriptToDb()">💾 Save to Database</button>
+        </div>
+    </div>
+</div>
+
+<!-- Download Script Modal -->
+<div class="modal-overlay" id="downloadModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <div class="modal-title">⬇️ Download Script</div>
+            <button class="modal-close" onclick="closeDownloadModal()">×</button>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Schema Name</label>
+            <input type="text" class="form-input" id="dlSchemaName" placeholder="e.g., public">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Feature ID</label>
+            <input type="text" class="form-input" id="dlFeatureId" placeholder="e.g., FEAT-001">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Story ID</label>
+            <input type="text" class="form-input" id="dlStoryId" placeholder="e.g., STORY-001">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Script Type <span class="required">*</span></label>
+            <select class="form-select" id="dlScriptType" required>
+                <option value="" selected disabled>Select script type</option>
+                <option value="DDL">DDL</option>
+                <option value="DML">DML</option>
+            </select>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeDownloadModal()">Cancel</button>
+            <button class="btn-primary" id="downloadScriptBtn" onclick="downloadScriptFromDb()">⬇️ Download</button>
+        </div>
+    </div>
+</div>
+
+<!-- MPC Result Toast -->
+<div class="mpc-toast" id="mpcToast">
+    <div class="toast-header">
+        <span class="toast-title" id="toastTitle">✅ Script Executed</span>
+        <button class="toast-close" onclick="closeToast()">×</button>
+    </div>
+    <div class="toast-body" id="toastBody"></div>
+</div>
+
+<script>
+    let isStreaming = false;
+    let messageCount = 0;
+    let currentSqlScript = '';
+
+    function autoResize(el) {
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+    }
+
+    function handleKey(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    }
+
+    function getTime() {
+        return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function hideWelcome() {
+        const ws = document.getElementById('welcomeScreen');
+        if (ws) ws.remove();
+    }
+
+    function clearChat() {
+        const container = document.getElementById('chatMessages');
+        container.innerHTML = `
+            <div class="welcome-screen" id="welcomeScreen">
+                <div class="welcome-icon">🐘</div>
+                <h3>How can I help you today?</h3>
+                <p>I'm your PostgreSQL expert. Ask me about SQL queries, schema design, performance tuning, and script management.</p>
+                <div class="welcome-cards">
+                    <div class="welcome-card" onclick="useExample('Write a SELECT query with multiple JOINs')">
+                        <div class="wc-icon">📝</div>
+                        <div class="wc-title">Write SQL Queries</div>
+                        <div class="wc-desc">Generate SELECT, INSERT, UPDATE & DELETE statements</div>
+                    </div>
+                    <div class="welcome-card" onclick="useExample('Design a normalized schema for an e-commerce database')">
+                        <div class="wc-icon">🗂️</div>
+                        <div class="wc-title">Schema Design</div>
+                        <div class="wc-desc">CREATE TABLE, constraints, relationships & migrations</div>
+                    </div>
+                    <div class="welcome-card" onclick="useExample('How to optimize a slow PostgreSQL query using indexes?')">
+                        <div class="wc-icon">⚡</div>
+                        <div class="wc-title">Performance Tuning</div>
+                        <div class="wc-desc">EXPLAIN ANALYZE, indexes, VACUUM & query optimization</div>
+                    </div>
+                    <div class="welcome-card" onclick="useExample('Download script for featureId FEAT-001')">
+                        <div class="wc-icon">⬇️</div>
+                        <div class="wc-title">Script Management</div>
+                        <div class="wc-desc">Save & download database scripts via MCP server</div>
+                    </div>
+                </div>
+            </div>`;
+        messageCount = 0;
+    }
+
+    function useExample(text) {
+        const promptEl = document.getElementById('prompt');
+        promptEl.value = text;
+        autoResize(promptEl);
+        promptEl.focus();
+    }
+
+    function appendUserMessage(text) {
+        hideWelcome();
+        messageCount++;
+        const container = document.getElementById('chatMessages');
+        const row = document.createElement('div');
+        row.className = 'message-row user';
+        row.innerHTML = `
+            <div class="avatar user-avatar">👤</div>
+            <div class="message-content">
+                <div class="message-meta">${getTime()}</div>
+                <div class="bubble">${escapeHtml(text)}</div>
+            </div>`;
+        container.appendChild(row);
+        scrollToBottom();
+    }
+
+    function appendTypingIndicator() {
+        hideWelcome();
+        const container = document.getElementById('chatMessages');
+        const indicator = document.createElement('div');
+        indicator.className = 'typing-indicator';
+        indicator.id = 'typingIndicator';
+        indicator.innerHTML = `
+            <div class="avatar ai-avatar">🤖</div>
+            <div class="typing-dots">
+                <span></span><span></span><span></span>
+            </div>`;
+        container.appendChild(indicator);
+        scrollToBottom();
+    }
+
+    function removeTypingIndicator() {
+        const el = document.getElementById('typingIndicator');
+        if (el) el.remove();
+    }
+
+    function appendAiMessage() {
+        const container = document.getElementById('chatMessages');
+        const msgId = 'ai-msg-' + (++messageCount);
+        const row = document.createElement('div');
+        row.className = 'message-row ai';
+        row.id = msgId;
+        row.innerHTML = `
+            <div class="avatar ai-avatar">🤖</div>
+            <div class="message-content">
+                <div class="message-meta">${getTime()}</div>
+                <div class="bubble" id="${msgId}-bubble"></div>
+            </div>`;
+        container.appendChild(row);
+        scrollToBottom();
+        return msgId + '-bubble';
+    }
+
+    function appendAiError(text) {
+        removeTypingIndicator();
+        const container = document.getElementById('chatMessages');
+        const msgId = 'ai-err-' + (++messageCount);
+        const row = document.createElement('div');
+        row.className = 'message-row ai';
+        row.innerHTML = `
+            <div class="avatar ai-avatar">🤖</div>
+            <div class="message-content">
+                <div class="message-meta">${getTime()}</div>
+                <div class="bubble error-bubble">${escapeHtml(text)}</div>
+            </div>`;
+        container.appendChild(row);
+        scrollToBottom();
+    }
+
+    function finalizeBubble(bubbleId, rawText) {
+        const bubble = document.getElementById(bubbleId);
+        if (!bubble) return;
+
+        const sqlPattern = /\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|GRANT|REVOKE|WITH|BEGIN|COMMIT|ROLLBACK|EXPLAIN|VACUUM|TRUNCATE)\b/i;
+        const isSQL = sqlPattern.test(rawText.trim());
+        const downloadPattern = /download.*script/i;
+        const isDownloadRequest = downloadPattern.test(rawText);
+
+        if (isSQL) {
+            const cleanSQL = rawText.trim();
+            currentSqlScript = cleanSQL;
+
+            // Code block
+            const pre = document.createElement('pre');
+            pre.style.position = 'relative';
+            pre.style.marginBottom = '0';
+            const code = document.createElement('code');
+            code.className = 'language-sql';
+            code.textContent = cleanSQL;
+            pre.appendChild(code);
+            hljs.highlightElement(code);
+
+            // Action bar below the code block
+            const actionBar = document.createElement('div');
+            actionBar.className = 'sql-action-bar';
+
+            // Copy button
+            const copyBtn = document.createElement('button');
+            copyBtn.className = 'sql-inline-copy-btn';
+            copyBtn.innerHTML = '📋 Copy SQL';
+            copyBtn.onclick = () => copyToClipboard(cleanSQL, copyBtn);
+
+            // Save to DB button
+            const saveBtn = document.createElement('button');
+            saveBtn.className = 'run-db-btn';
+            saveBtn.innerHTML = '💾 Save to DB';
+            saveBtn.title = 'Collect details and save this SQL script to your database';
+            saveBtn.onclick = () => openSaveModal(cleanSQL);
+
+            actionBar.appendChild(copyBtn);
+            actionBar.appendChild(saveBtn);
+
+            bubble.innerHTML = '';
+            bubble.appendChild(pre);
+            bubble.appendChild(actionBar);
+        } else if (isDownloadRequest) {
+            bubble.innerHTML = rawText + '<br><br>';
+
+            const downloadBtn = document.createElement('button');
+            downloadBtn.className = 'download-script-btn';
+            downloadBtn.innerHTML = '⬇️ Download Script';
+            downloadBtn.onclick = () => openDownloadModal();
+            bubble.appendChild(downloadBtn);
+        } else {
+            bubble.textContent = rawText;
+        }
+        scrollToBottom();
+    }
+
+    // Modal functions
+    function openSaveModal(sql) {
+        currentSqlScript = sql;
+        document.getElementById('scriptPreview').textContent = sql;
+
+        // Auto-detect script type
+        const upperSql = sql.toUpperCase();
+        if (upperSql.includes('SELECT') || upperSql.includes('INSERT') ||
+            upperSql.includes('UPDATE') || upperSql.includes('DELETE')) {
+            document.getElementById('scriptType').value = 'DML';
+        } else {
+            document.getElementById('scriptType').value = 'DDL';
+        }
+
+        // Auto-detect DDL action
+        if (upperSql.startsWith('CREATE')) {
+            document.getElementById('ddlAction').value = 'CREATE';
+        } else if (upperSql.startsWith('ALTER')) {
+            document.getElementById('ddlAction').value = 'ALTER';
+        } else if (upperSql.startsWith('DROP')) {
+            document.getElementById('ddlAction').value = 'DROP';
+        }
+
+        document.getElementById('saveModal').classList.add('show');
+    }
+
+    function closeSaveModal() {
+        document.getElementById('saveModal').classList.remove('show');
+    }
+
+    function openDownloadModal() {
+        document.getElementById('downloadModal').classList.add('show');
+    }
+
+    function closeDownloadModal() {
+        document.getElementById('downloadModal').classList.remove('show');
+    }
+
+    function appendProgressMessage(title, initialText) {
+        hideWelcome();
+        const container = document.getElementById('chatMessages');
+        const msgId = 'progress-' + (++messageCount);
+        const row = document.createElement('div');
+        row.className = 'message-row ai';
+        row.id = msgId;
+        row.innerHTML = `
+            <div class="avatar ai-avatar">🤖</div>
+            <div class="message-content">
+                <div class="message-meta">${getTime()}</div>
+                <div class="bubble">
+                    <strong>${escapeHtml(title)}</strong><br>
+                    <div class="script-preview-box" style="margin-top: 10px;">
+                        <pre id="${msgId}-pre">${escapeHtml(initialText || '')}</pre>
+                    </div>
+                </div>
+            </div>`;
+        container.appendChild(row);
+        scrollToBottom();
+        return msgId + '-pre';
+    }
+
+    function connectExecuteStream(request, targetPreId, onDone) {
+        // We use fetch streaming because EventSource cannot POST.
+        fetch('/api/execute/stream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(request)
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Server responded with status ' + response.status);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            const pre = document.getElementById(targetPreId);
+            if (!pre) return;
+
+            function read() {
+                reader.read().then(({ done, value }) => {
+                    if (done) {
+                        if (onDone) onDone();
+                        return;
+                    }
+
+                    buffer += decoder.decode(value, { stream: true });
+
+                    // Append as-is. (Server emits readable newline-delimited progress.)
+                    pre.textContent += buffer;
+                    buffer = '';
+
+                    scrollToBottom();
+                    read();
+                }).catch(err => {
+                    pre.textContent += '\nERROR: ' + err.message;
+                    scrollToBottom();
+                    if (onDone) onDone(err);
+                });
+            }
+
+            read();
+        })
+        .catch(err => {
+            const pre = document.getElementById(targetPreId);
+            if (pre) pre.textContent += '\nERROR: ' + err.message;
+            scrollToBottom();
+            if (onDone) onDone(err);
+        });
+    }
+
+    function saveScriptToDb() {
+        const schemaName = document.getElementById('schemaName').value.trim();
+        const featureId = document.getElementById('featureId').value.trim();
+        const storyId = document.getElementById('storyId').value.trim();
+        const scriptType = document.getElementById('scriptType').value;
+        const userId = document.getElementById('userId').value.trim();
+        const ddlAction = document.getElementById('ddlAction').value;
+
+        // Validation
+        if (!schemaName || !featureId || !storyId) {
+            showToast('error', '❌ Validation Error', 'Please fill in all required fields: Schema Name, Feature ID, and Story ID');
+            return;
+        }
+
+        // Build request based on scriptType
+        const request = {
+            schemaName,
+            featureId,
+            storyId,
+            scriptType,
+            userId,
+            ddlAction
+        };
+
+        if (scriptType === 'DML') {
+            request.dmlSqlScript = currentSqlScript;
+        } else {
+            request.ddlSqlScript = currentSqlScript;
+        }
+
+        // Close modal immediately and show progress on main screen
+        closeSaveModal();
+
+        const preId = appendProgressMessage(
+            'Saving script to database (live progress)',
+            `Schema: ${schemaName}\nFeature: ${featureId}\nStory: ${storyId}\n\nStarting...\n`
+        );
+
+        const btn = document.getElementById('saveScriptBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ Saving...';
+
+        connectExecuteStream(request, preId, (err) => {
+            btn.disabled = false;
+            btn.textContent = '💾 Save to Database';
+
+            if (!err) {
+                showToast('success', '✅ Execution Completed', 'Steps executed. See progress panel in chat.');
+            } else {
+                showToast('error', '❌ Execution Failed', err.message);
+            }
+        });
+    }
+
+    function downloadScriptFromDb() {
+        const schemaName = document.getElementById('dlSchemaName').value.trim();
+        const featureId = document.getElementById('dlFeatureId').value.trim();
+        const storyId = document.getElementById('dlStoryId').value.trim();
+        const scriptType = document.getElementById('dlScriptType').value;
+
+        // Validation: scriptType is mandatory
+        if (!scriptType) {
+            showToast('error', '❌ Validation Error', 'Script Type is mandatory. Please select DDL or DML.');
+            return;
+        }
+
+        // At least one identifier is required
+        if (!schemaName && !featureId && !storyId) {
+            showToast('error', '❌ Validation Error', 'Please provide at least one of: Schema Name, Feature ID, or Story ID.');
+            return;
+        }
+
+        const request = {
+            scriptType
+        };
+
+        if (schemaName) request.schemaName = schemaName;
+        if (featureId) request.featureId = featureId;
+        if (storyId) request.storyId = storyId;
+
+        const btn = document.getElementById('downloadScriptBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ Downloading...';
+
+        fetch('/api/scripts/download', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(request)
+        })
+        .then(async response => {
+            // Response is expected to be JSON wrapper (existing behavior)
+            const data = await response.json().catch(() => ({ message: 'No response data' }));
+            btn.disabled = false;
+            btn.textContent = '⬇️ Download';
+
+            if (response.ok && data.status === 'success') {
+                closeDownloadModal();
+
+                const scriptContent = data.result || '';
+
+                // Determine file name based on provided identifiers
+                // Rules:
+                // - feature+story+schema => feature_story_schema_scriptType.sql
+                // - story only => story_scriptType.sql
+                // - feature only => feature_scriptType.sql
+                // - schema only => schema_scriptType.sql
+                // - feature+schema => feature_schema_scriptType.sql
+                // - story+schema => story_schema_scriptType.sql
+                let fileNameParts = [];
+                if (featureId) fileNameParts.push(featureId);
+                if (storyId) fileNameParts.push(storyId);
+                if (schemaName) fileNameParts.push(schemaName);
+                fileNameParts.push(scriptType);
+                const fileName = fileNameParts.join('_') + '.sql';
+
+                // Trigger browser download (save to Downloads folder)
+                const blob = new Blob([scriptContent], { type: 'application/sql;charset=utf-8' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+
+                // Also show the downloaded script in the chat (preview)
+                hideWelcome();
+                const container = document.getElementById('chatMessages');
+                const row = document.createElement('div');
+                row.className = 'message-row ai';
+                row.innerHTML = `
+                    <div class="avatar ai-avatar">🤖</div>
+                    <div class="message-content">
+                        <div class="message-meta">${getTime()}</div>
+                        <div class="bubble">
+                            <strong>Downloaded Script:</strong><br>
+                            File: ${escapeHtml(fileName)}<br>
+                            ${featureId ? ('Feature: ' + escapeHtml(featureId) + '<br>') : ''}
+                            ${storyId ? ('Story: ' + escapeHtml(storyId) + '<br>') : ''}
+                            ${schemaName ? ('Schema: ' + escapeHtml(schemaName) + '<br>') : ''}
+                            Type: ${escapeHtml(scriptType)}<br>
+                            <div class="script-preview-box" style="margin-top: 10px;">
+                                <pre>${escapeHtml(String(scriptContent))}</pre>
+                            </div>
+                        </div>
+                    </div>`;
+                container.appendChild(row);
+                scrollToBottom();
+
+                showToast('success', '✅ Download started', `File: ${fileName}`);
+            } else {
+                showToast(
+                    'error',
+                    '❌ Download Failed',
+                    data.message || `Server responded with status ${response.status}.`
+                );
+            }
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.textContent = '⬇️ Download';
+            showToast('error', '❌ Connection Error',
+                'Could not reach the server at /api/scripts/download. ' + err.message);
+        });
+    }
+
+    let toastTimer = null;
+    function showToast(type, title, message) {
+        const toast  = document.getElementById('mpcToast');
+        const tTitle = document.getElementById('toastTitle');
+        const tBody  = document.getElementById('toastBody');
+        toast.className = 'mpc-toast show ' + type;
+        tTitle.textContent = title;
+        tBody.textContent  = message;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(closeToast, 6000);
+    }
+
+    function closeToast() {
+        document.getElementById('mpcToast').className = 'mpc-toast';
+    }
+
+    function copyToClipboard(text, btn) {
+        navigator.clipboard.writeText(text).then(() => {
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '✅ Copied!';
+            btn.classList.add('copied');
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.classList.remove('copied');
+            }, 2000);
+        });
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function scrollToBottom() {
+        const container = document.getElementById('chatMessages');
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function setLoading(loading) {
+        isStreaming = loading;
+        const btn = document.getElementById('sendBtn');
+        const textarea = document.getElementById('prompt');
+        btn.disabled = loading;
+        textarea.disabled = loading;
+        btn.innerHTML = loading ? '⏳' : '➤';
+    }
+
+    function sendMessage() {
+        if (isStreaming) return;
+
+        const promptEl = document.getElementById('prompt');
+        const prompt = promptEl.value.trim();
+        if (!prompt) return;
+
+        promptEl.value = '';
+        promptEl.style.height = 'auto';
+
+        appendUserMessage(prompt);
+        appendTypingIndicator();
+        setLoading(true);
+
+        fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt })
+        })
+        .then(async response => {
+            removeTypingIndicator();
+
+            const contentType = (response.headers.get('content-type') || '').toLowerCase();
+
+            // File response -> show Download button (do not auto-download)
+            if (contentType.includes('application/sql') || contentType.includes('application/octet-stream')) {
+                const blob = await response.blob();
+                const disposition = response.headers.get('content-disposition') || '';
+                const fileNameMatch = disposition.match(/filename="?([^";]+)"?/i);
+                const fileName = fileNameMatch ? fileNameMatch[1] : 'script.sql';
+
+                const bubbleId = appendAiMessage();
+                const bubble = document.getElementById(bubbleId);
+
+                const wrap = document.createElement('div');
+                wrap.innerHTML = `Ready to download: ${escapeHtml(fileName)}`;
+
+                const downloadBtn = document.createElement('button');
+                downloadBtn.className = 'download-script-btn';
+                downloadBtn.innerHTML = '⬇️ Download Script';
+                downloadBtn.onclick = () => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(url);
+                    showToast('success', '✅ Download started', `File: ${fileName}`);
+                };
+
+                bubble.innerHTML = '';
+                bubble.appendChild(wrap);
+                bubble.appendChild(document.createElement('br'));
+                bubble.appendChild(downloadBtn);
+
+                setLoading(false);
+                return;
+            }
+
+            // Text response -> stream and finalize; Save-to-DB button will be shown only if SQL.
+            const bubbleId = appendAiMessage();
+            const bubble = document.getElementById(bubbleId);
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let fullText = '';
+
+            function read() {
+                reader.read().then(({ done, value }) => {
+                    if (done) {
+                        finalizeBubble(bubbleId, fullText);
+                        setLoading(false);
+                        return;
+                    }
+                    const chunk = decoder.decode(value, { stream: true });
+                    fullText += chunk;
+                    bubble.textContent = fullText;
+                    scrollToBottom();
+                    read();
+                }).catch(err => {
+                    appendAiError('Stream error: ' + err.message);
+                    setLoading(false);
+                });
+            }
+            read();
+        })
+        .catch(err => {
+            removeTypingIndicator();
+            appendAiError('Connection error: ' + err.message);
+            setLoading(false);
+        });
+    }
+
+    // Close modals on outside click
+    document.getElementById('saveModal').addEventListener('click', (e) => {
+        if (e.target.id === 'saveModal') closeSaveModal();
+    });
+
+    document.getElementById('downloadModal').addEventListener('click', (e) => {
+        if (e.target.id === 'downloadModal') closeDownloadModal();
+    });
+</script>
+</body>
+</html>

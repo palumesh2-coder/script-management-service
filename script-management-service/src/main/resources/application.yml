@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: script-management-service
+  profiles:
+    active: local

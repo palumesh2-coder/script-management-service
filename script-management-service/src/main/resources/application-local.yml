@@ -1,0 +1,93 @@
+spring:
+  application:
+    name: script-management-service
+  main:
+    banner-mode: off
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/mfn
+    driver-class-name: org.postgresql.Driver
+    username: postgres
+    password: postgres
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  flyway:
+    enabled: false
+    schemas: fp_data_controller_owner
+
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+  # Spring AI MCP Server Configuration
+  ai:
+    google:
+      genai:
+        api-key: ${GOOGLE_API_KEY}
+        chat:
+          options:
+            model: gemini-2.5-flash
+            temperature: 0.7
+            response-mime-type: text/plain
+    mcp:
+      server:
+        # name: The unique identifier for this MCP server instance, used for identification by clients.
+        name: script-management-mcp-server
+        enabled: true
+        transport: sse
+        version: 0.0.1
+        type: async  # Changed to async for better performance with reactive Mono operations
+
+# Server configuration
+server:
+  port: 8089
+  # Graceful shutdown
+  shutdown: graceful
+  # Connection timeout
+  tomcat:
+    connection-timeout: 30000
+    threads:
+      max: 200
+      min-spare: 10
+
+# Management/Actuator endpoints for monitoring
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,mcp
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+    mcp:
+      enabled: true
+  metrics:
+    export:
+      simple:
+        enabled: true
+
+# Logging configuration
+logging:
+  level:
+    # Spring AI MCP debugging
+    org.springframework.ai: DEBUG
+    org.springframework.ai.mcp: DEBUG
+
+    # Your application logging
+    com.mastercard.mfn: DEBUG
+    com.mastercard.mfn.mcp: DEBUG
+
+    # Reactor/WebFlux logging for async operations
+    reactor.netty: INFO
+    reactor.core: INFO
